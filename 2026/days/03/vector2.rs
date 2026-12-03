@@ -1,89 +1,93 @@
-#![allow(dead_code)]
-use std::fmt::Display;
+use std::{
+    fmt::{Debug, Display},
+    hash::Hash,
+    ops::{Add, Div, Mul, Rem, Sub},
+};
 
-pub const UP: Vector2 = Vector2(0, -1);
-pub const RIGHT: Vector2 = Vector2(1, 0);
-pub const DOWN: Vector2 = Vector2(0, 1);
-pub const LEFT: Vector2 = Vector2(-1, 0);
-pub const ZERO: Vector2 = Vector2(0, 0);
-pub const DIRECTIONS: [Vector2; 4] = [UP, DOWN, LEFT, RIGHT];
+pub trait Numerical:
+    Add<Output = Self>
+    + Sub<Output = Self>
+    + Mul<Output = Self>
+    + Div<Output = Self>
+    + Rem<Output = Self>
+    + Clone
+    + Copy
+    + Ord
+    + Display
+    + Debug
+    + Hash
+{
+    fn absolute(&self) -> Self;
+    fn negate(&self) -> Self;
+    fn is_zero(&self) -> bool;
+}
 
-#[derive(Debug, Clone, Copy, Hash, PartialEq, Eq)]
-pub struct Vector2(pub isize, pub isize);
-impl Vector2 {
-    pub fn zero() -> Self {
-        Self(0, 0)
+#[derive(Debug, Clone, Copy, Hash)]
+pub struct Vector2<T>(pub T, pub T)
+where
+    T: Numerical;
+
+impl<T> Vector2<T>
+where
+    T: Numerical,
+{
+    pub fn new(x: T, y: T) -> Self {
+        Self(x, y)
     }
 
-    pub fn new(x: usize, y: usize) -> Self {
-        Self(x as isize, y as isize)
-    }
-
-    pub fn add(&self, other: &Vector2) -> Self {
-        Self(self.0 + other.0, self.1 + other.1)
-    }
-
-    pub fn sub(&self, other: &Vector2) -> Self {
-        Self(self.0 - other.0, self.1 - other.1)
-    }
-
-    pub fn add_scalar(&self, scalar: isize) -> Self {
+    pub fn add_scalar(&self, scalar: T) -> Self {
         Self(self.0 + scalar, self.1 + scalar)
     }
 
-    pub fn mul(&self, other: &Vector2) -> Self {
-        Self(self.0 * other.0, self.1 * other.1)
-    }
-
-    pub fn dot(&self, other: &Self) -> isize {
-        self.0 * other.0 + self.1 * other.1
-    }
-
-    pub fn determinant(&self, other: &Self) -> isize {
-        self.0 * other.1 - self.1 * other.0
-    }
-
-    pub fn mul_scalar(&self, scalar: isize) -> Self {
+    pub fn mul_scalar(&self, scalar: T) -> Self {
         Self(self.0 * scalar, self.1 * scalar)
     }
 
-    pub fn div_scalar(&self, scalar: isize) -> Self {
+    pub fn div_scalar(&self, scalar: T) -> Self {
         Self(self.0 / scalar, self.1 / scalar)
     }
 
-    pub fn magnitude_sqr(&self) -> isize {
+    pub fn dot(&self, other: &Self) -> T {
+        self.0 * other.0 + self.1 * other.1
+    }
+
+    pub fn magnitude_pow(&self) -> T {
         (self.0 * self.0) + (self.1 * self.1)
     }
 
-    pub fn distance_manhattan(&self, other: &Vector2) -> isize {
-        (self.0 - other.0).abs() + (self.1 - other.1).abs()
+    pub fn distance_manhattan(&self, other: &Self) -> T {
+        (self.0 - other.0).absolute() + (self.1 - other.1).absolute()
     }
 
-    pub fn distance_chebyshev(&self, other: &Self) -> isize {
+    pub fn distance_chebyshev(&self, other: &Self) -> T {
         (other.0 - self.0).max(other.1 - self.1)
     }
 
     pub fn rot_right_90(&self) -> Self {
-        Self(self.1 * -1, self.0)
+        Self(self.1.negate(), self.0)
     }
 
     pub fn rot_left_90(&self) -> Self {
-        Self(self.1, self.0 * -1)
+        Self(self.1, self.0.negate())
     }
 
     pub fn rot_180(&self) -> Self {
         self.rot_right_90().rot_right_90()
     }
 
-    pub fn gcd(&self) -> isize {
-        let mut a = self.0.abs();
-        let mut b = self.1.abs();
+    pub fn direction(&self, other: &Self) -> Self {
+        Self(other.0 - self.0, other.1 - self.1)
+    }
 
-        if a == 0 {
+    pub fn gcd(&self) -> T {
+        let mut a = self.0.absolute();
+        let mut b = self.1.absolute();
+
+        if a.is_zero() {
             return b;
         }
 
-        while b != 0 {
+        while !b.is_zero() {
             let remainder = a % b;
             a = b;
             b = remainder;
@@ -92,22 +96,85 @@ impl Vector2 {
         b
     }
 
-    pub fn direction(&self, other: &Self) -> Self {
-        Self(other.0 - self.0, other.1 - self.1)
-    }
-
     pub fn normalize(&self) -> Option<Self> {
         let g = self.gcd();
-        if g == 0 {
-            return None
+        if g.is_zero() {
+            return None;
         } else {
             Some(self.div_scalar(g))
         }
     }
 }
 
-impl Display for Vector2 {
+impl<T> Add for Vector2<T>
+where
+    T: Numerical,
+{
+    type Output = Vector2<T>;
+
+    fn add(self, rhs: Self) -> Self::Output {
+        Self(self.0 + rhs.0, self.1 + rhs.1)
+    }
+}
+
+impl<T> Sub for Vector2<T>
+where
+    T: Numerical,
+{
+    type Output = Vector2<T>;
+
+    fn sub(self, rhs: Self) -> Self::Output {
+        Self(self.0 - rhs.0, self.1 + rhs.1)
+    }
+}
+
+impl<T> Div for Vector2<T>
+where
+    T: Numerical,
+{
+    type Output = Vector2<T>;
+
+    fn div(self, rhs: Self) -> Self::Output {
+        Self(self.0 / rhs.0, self.1 / rhs.1)
+    }
+}
+
+impl<T> Mul for Vector2<T>
+where
+    T: Numerical,
+{
+    type Output = Vector2<T>;
+
+    fn mul(self, rhs: Self) -> Self::Output {
+        Self(self.0 * rhs.0, self.1 * rhs.1)
+    }
+}
+
+impl<T> Display for Vector2<T>
+where
+    T: Numerical,
+{
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "({},{})", self.0, self.1)
+        write!(f, "({}, {})", self.0, self.1)
+    }
+}
+
+impl Numerical for isize {
+    fn absolute(&self) -> Self {
+        self.abs()
+    }
+
+    fn negate(&self) -> Self {
+        *self * -1
+    }
+
+    fn is_zero(&self) -> bool {
+        *self == 0
+    }
+}
+
+impl Into<Vector2<isize>> for (usize, usize) {
+    fn into(self) -> Vector2<isize> {
+        Vector2(self.0 as isize, self.1 as isize)
     }
 }

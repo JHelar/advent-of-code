@@ -102,17 +102,17 @@ impl Board {
             squares: HashSet::default(),
         }
     }
-    fn get_tile_index(&self, vector: &Vector2) -> Option<usize> {
+    fn get_tile_index(&self, vector: &Vector2<isize>) -> Option<usize> {
         if vector.0 >= self.board_width as isize {
             return None;
         }
-        if vector.0 < 0 as isize {
+        if vector.0 < 0 {
             return None;
         }
         if vector.1 >= self.board_height as isize {
             return None;
         }
-        if vector.1 < 0 as isize {
+        if vector.1 < 0 {
             return None;
         }
 
@@ -138,17 +138,18 @@ impl Board {
             _ => {}
         };
 
-        let top_left = Vector2::new(point % self.board_width, point / self.board_width);
+        let top_left: Vector2<isize> = (point % self.board_width, point / self.board_width).into();
         for tree_index in 0..self.trees.len() {
             let tile_index = self.trees[tree_index];
             if tile_index == point {
                 continue;
             }
 
-            let top_right =
-                Vector2::new(tile_index % self.board_width, tile_index / self.board_width);
+            let top_right: Vector2<isize> =
+                (tile_index % self.board_width, tile_index / self.board_width).into();
 
-            let bottom_left = top_left.add(&top_right.direction(&top_left).rot_right_90());
+            let bottom_left =
+                top_left + top_right.direction(&top_left).rot_right_90();
             if !self
                 .get_tile_index(&bottom_left)
                 .is_some_and(|point| self.is_tree_tile(point))
@@ -156,15 +157,14 @@ impl Board {
                 continue;
             }
 
-            let bottom_right =
-                bottom_left.add(&top_left.direction(&bottom_left).rot_right_90());
+            let bottom_right = bottom_left + top_left.direction(&bottom_left).rot_right_90();
             if !self
                 .get_tile_index(&bottom_right)
                 .is_some_and(|point| self.is_tree_tile(point))
             {
                 continue;
             }
-            
+
             if !allow_rotation {
                 if top_left.1 != top_right.1 {
                     continue;
@@ -184,7 +184,6 @@ impl Board {
             let top_right_index = self.get_tile_index(&top_right).unwrap();
             let bottom_left_index = self.get_tile_index(&bottom_left).unwrap();
             let bottom_right_index = self.get_tile_index(&bottom_right).unwrap();
-
 
             self.squares.insert(Square::new(
                 top_left_index,
