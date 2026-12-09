@@ -1,14 +1,10 @@
-use std::{collections::{HashSet, VecDeque}, fmt::Display};
+use std::{collections::HashSet, fmt::Display};
 
 struct Barcode {
-    source:  String,
+    source: String,
     chars: Vec<char>,
     potential_any: HashSet<char>,
 }
-
-// ?rv -> [vr]rv -> [vr]v
-
-// rbrbrb
 
 impl Barcode {
     fn from_string(string: String) -> Option<Self> {
@@ -16,7 +12,6 @@ impl Barcode {
         if source.len() == 0 {
             return None;
         }
-        
         let mut potential_any = string
             .chars()
             .filter(|&c| c != '?')
@@ -26,7 +21,7 @@ impl Barcode {
         }
 
         Some(Self {
-            chars: source.chars().collect(),
+            chars: source.chars().filter(|&c| c != '\0').collect(),
             source,
             potential_any,
         })
@@ -39,75 +34,76 @@ impl Display for Barcode {
     }
 }
 
-fn test_pattern(pattern: &Vec<char>, barcode: &Barcode) -> Result<Option<String>, ()> {
-    if pattern.len() > barcode.chars.len() {
-        return Err(())
-    }
+impl Barcode {
+    fn find_pattern(&self) -> String {
+        let any_char = self.potential_any.iter().next().unwrap();
 
-    let pattern_chars = pattern.iter().cycle().enumerate().take(barcode.chars.len());
-    for (index, pattern_char) in pattern_chars {
-        if barcode.chars[index] != *pattern_char {
-            return Ok(None);
-        }
-    }
-    Ok(Some(pattern.iter().cycle().take(barcode.chars.len()).collect()))
-}
+        for size in 1usize..self.chars.len() {
+            let mut pattern = vec!['?'; size];
+            let mut success = true;
+            for (index, &barcode_char) in self.chars.iter().enumerate() {
+                let pattern_index = index % pattern.len();
 
-fn print(barcode: &Barcode) -> Result<(usize, String), ()> {
-    let mut queue: VecDeque<(Vec<char>, usize)> = VecDeque::default();
-    queue.push_back((Vec::default(), 0usize));
+                if pattern[pattern_index] == '?' {
+                    pattern[pattern_index] = barcode_char;
+                    continue;
+                }
 
-    while let Some((pattern, cursor)) = queue.pop_front() {
-        match barcode.chars[cursor] {
-            '?' => {
-                todo!("Handle the ? case")
-            },
-            c => {
-                let mut new_pattern = pattern.clone();
-                println!("Testing: {c} -> {:#?}", new_pattern);
-                new_pattern.push(c);
+                if barcode_char == '?' || barcode_char == pattern[pattern_index] {
+                    continue;
+                }
 
-                match test_pattern(&new_pattern, barcode) {
-                    Ok(Some(result)) => {
-                        return Ok((new_pattern.len(), result))
-                    },
-                    Ok(None) => {
-                        queue.push_back((new_pattern, cursor + 1));
-                    },
-                    Err(()) => {}
-                }                
+                success = false;
+                break;
             }
-        }  
-    };
 
-    Err(())
+            if success {
+                return pattern
+                    .into_iter()
+                    .map(|c| if c == '?' { *any_char } else { c })
+                    .collect();
+            }
+        }
+
+        self.chars
+            .iter()
+            .map(|&c| if c == '?' { *any_char } else { c })
+            .collect()
+    }
 }
 
 fn read_barcodes() -> Vec<Barcode> {
     std::io::stdin()
         .lines()
-        .filter_map(|line| line.ok().and_then(|line| Barcode::from_string(line.trim().to_string())))
+        .filter_map(|line| {
+            line.ok()
+                .and_then(|line| Barcode::from_string(line.trim().to_string()))
+        })
         .collect()
 }
 
-fn part1() -> Option<isize> {
+fn part1() -> Option<usize> {
     let barcodes = read_barcodes();
+    let mut total_size = 0;
     for barcode in barcodes.iter() {
-        println!("Do: {barcode}");
-        match print(barcode) {
-            Ok((size, barcode)) => {
-                println!("{barcode}: {size} -> {barcode}");
-            },
-            Err(()) => {
-                println!("Oh dear")
-            }
-        }
+        let pattern = barcode.find_pattern();
+        total_size += pattern.len();
     }
-    None
+    Some(total_size)
 }
 
-fn part2() -> Option<isize> {
-    None
+fn part2() -> Option<usize> {
+    let barcodes = read_barcodes();
+    let mut mega_barcode_source = String::new();
+    for barcode in barcodes {
+        mega_barcode_source.push_str(&barcode.source);
+    }
+
+    let mega_barcode =
+        Barcode::from_string(mega_barcode_source).expect("should have a mega barcode");
+
+    let pattern = mega_barcode.find_pattern();
+    Some(pattern.len())
 }
 
 fn main() {
